@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>健康小牧場</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, playful farm-life game for weak Form 4 learners; short sentences, big buttons.
+   IDEA: a wooden farm notice board: every right answer waters a crop or feeds an animal.
+   PICTURE: the farm itself — sky, fields, barn — fills the first screen and changes with the season.
+   COLOUR and TYPE: season sky + grass fields, wood brown UI, tomato red accent; Noto Sans TC 900 titles.
+   LAYOUT: HUD bar, farm scene (plots + barn), action strip; modals for questions and season letters. */
+:root{color-scheme:light dark;--sky:#CDEBFF;--grass:#9BD770;--soil:#9A6A3F;--wood:#7A4B26;--paper:light-dark(#FFF8EC,#2B2116);--ink:light-dark(#2D1F12,#F6EBDD);--accent:#E4572E;--ok:#2F8F3A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:light-dark(#F3E6CF,#1B140D);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1000px;margin:0 auto;padding:12px max(3vw,10px) 28px}
+.hud{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--wood);color:#FFF3E0;border-radius:16px;padding:8px 12px;box-shadow:0 4px 0 #4E2E15}
+.hud h1{margin:0 auto 0 0;font-size:22px;font-weight:900;letter-spacing:1px}
+.pill{background:#FFF3E0;color:#4E2E15;border-radius:999px;padding:3px 12px;font-weight:700;font-size:15px;white-space:nowrap}
+.season{background:var(--accent);color:#FFF}
+</style>
+<div class="wrap">
+<div class="hud" role="status">
+  <h1>健康小牧場</h1>
+  <span class="pill season" id="seasonPill">春 · 飲食失調</span>
+  <span class="pill" id="dayPill">第 1 天</span>
+  <span class="pill" id="energyPill" aria-label="體力">體力 ●●●●●</span>
+  <span class="pill" id="coinPill">金幣 0</span>
+  <span class="pill" id="goodsPill">雞蛋 0 · 牛奶 0 · 收成 0</span>
+</div>
+
+<style>
+.scene{position:relative;margin-top:12px;border-radius:22px;overflow:hidden;background:var(--sky);box-shadow:0 6px 0 rgba(0,0,0,.15);transition:background .8s}
+.sky{height:120px;position:relative}
+.sky svg{position:absolute;inset:0;width:100%;height:100%}
+.field{background:var(--grass);padding:14px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;transition:background .8s}
+.plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.plot{aspect-ratio:1;border:0;border-radius:16px;background:var(--soil);box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),0 3px 0 rgba(0,0,0,.15);padding:4px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;color:#FFF3E0;font-size:13px;font-weight:700}
+.plot svg{width:78%;height:auto;flex:1}
+.plot .lab{background:rgba(0,0,0,.35);border-radius:999px;padding:0 8px;margin-bottom:4px;white-space:nowrap}
+.plot.ripe{animation:bob 1.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.barn{background:light-dark(#FFF8EC,#3A2C1D);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:10px;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.barn h2{margin:0;font-size:17px;color:var(--wood)}
+.animal{border:2px solid #E7C89C;background:light-dark(#FFFFFF,#2B2116);color:var(--ink);border-radius:14px;display:flex;align-items:center;gap:10px;padding:6px 10px;text-align:left;min-height:64px}
+.animal svg{width:62px;height:54px;flex:none}
+.animal b{display:block;font-size:16px}
+.animal small{font-size:13px;color:light-dark(#6B5440,#CBB79E)}
+@media(max-width:640px){.field{grid-template-columns:1fr}.sky{height:84px}}
+</style>
+<div class="scene" id="scene">
+  <div class="sky"><svg id="skyArt" viewBox="0 0 1000 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
+  <div class="field" id="field">
+    <div class="plots" id="plots" aria-label="田地"></div>
+    <div class="barn">
+      <h2>牧場小屋</h2>
+      <button class="animal" id="hen"><svg viewBox="0 0 62 54" aria-hidden="true"><ellipse cx="30" cy="34" rx="20" ry="15" fill="#FFFFFF" stroke="#7A4B26" stroke-width="2"/><circle cx="46" cy="20" r="9" fill="#FFFFFF" stroke="#7A4B26" stroke-width="2"/><path d="M44 10 l3 -6 l3 6 l3 -5 l1 7" fill="#E4572E"/><path d="M55 21 l6 2 l-6 2z" fill="#F2A541"/><circle cx="48" cy="18" r="1.6" fill="#2D1F12"/><path d="M24 48 v5 M34 48 v5" stroke="#F2A541" stroke-width="2.5"/></svg><span><b>小雞阿蛋</b><small>答對一題 → 生一隻雞蛋（+10 金幣）</small></span></button>
+      <button class="animal" id="cow"><svg viewBox="0 0 62 54" aria-hidden="true"><rect x="8" y="18" width="40" height="24" rx="10" fill="#FFFFFF" stroke="#7A4B26" stroke-width="2"/><circle cx="20" cy="27" r="5" fill="#2D1F12"/><circle cx="36" cy="34" r="4" fill="#2D1F12"/><rect x="42" y="10" width="16" height="18" rx="7" fill="#FFFFFF" stroke="#7A4B26" stroke-width="2"/><ellipse cx="50" cy="25" rx="7" ry="4" fill="#F7B7A3"/><path d="M14 42 v9 M42 42 v9" stroke="#7A4B26" stroke-width="3"/></svg><span><b>乳牛奶奶</b><small>答對一題 → 擠一瓶牛奶（+10 金幣）</small></span></button>
+      <button class="animal" id="sleep" style="justify-content:center;font-weight:700">提早休息，進入下一天</button>
+    </div>
+  </div>
+</div>
+<p id="tipLine" style="margin:10px 4px 0;font-size:15px">點一塊空田播種；點已播種的田淋水，要先答對一題，農作物才會長大。熟了的農作物點一下就可以收成！</p>
+</div>
+
+<style>
+.veil{position:fixed;inset:0;background:rgba(30,20,10,.55);display:none;align-items:center;justify-content:center;padding:14px;z-index:9}
+.veil.on{display:flex}
+.card{background:var(--paper);color:var(--ink);border-radius:20px;max-width:620px;width:100%;max-height:92vh;overflow:auto;padding:20px 22px;border:4px solid var(--wood);box-shadow:0 8px 0 #4E2E15}
+.card h2{margin:0 0 6px;font-size:24px;line-height:1.2;color:var(--wood)}
+.card .q{font-size:18px;font-weight:700;margin:6px 0 12px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;border:2px solid #E7C89C;background:light-dark(#FFFFFF,#3A2C1D);color:var(--ink);border-radius:12px;padding:10px 14px;min-height:48px;font-size:16px}
+.opt.right{border-color:var(--ok);background:light-dark(#E6F4E7,#1E3A22)}
+.opt.wrong{border-color:var(--accent);background:light-dark(#FDE8E1,#4A2219)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{border:0;border-radius:12px;padding:10px 18px;min-height:46px;font-weight:700;background:var(--wood);color:#FFF3E0;box-shadow:0 3px 0 #4E2E15}
+.btn.alt{background:light-dark(#EADBC4,#4A3A28);color:var(--ink);box-shadow:none}
+.fb{margin-top:12px;border-radius:12px;padding:10px 14px;font-size:15px}
+.fb.good{background:light-dark(#E6F4E7,#1E3A22)}.fb.bad{background:light-dark(#FDE8E1,#4A2219)}
+.hint{margin-top:10px;background:light-dark(#FFF3C4,#4A3F18);border-radius:12px;padding:8px 12px;font-size:15px}
+.notes{margin:8px 0 0;padding-left:20px}
+.notes li{margin:3px 0}
+.seeds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seeds .opt{text-align:center}
+.seeds svg{width:60px;height:60px;display:block;margin:0 auto}
+</style>
+<div class="veil" id="veil"><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
+
+<script>
+{
+const SEASONS=[
+ {name:'春',topic:'飲食失調',sky:'#CDEBFF',grass:'#9BD770',
+  notes:['<b>暴食症</b>：短時間內吃掉大量食物，失去自制力，事後內疚和羞恥。','<b>厭食症</b>：BMI 低於 17.5，不顧一切追求纖瘦，最終營養不良。','原因：荷爾蒙（生理）、缺乏自信／完美主義（心理）、爭取朋輩認同（社交）、「瘦就是美」（社會）、家庭過分保護（家庭）。']},
+ {name:'夏',topic:'身體系統的疾病',sky:'#8FD3FF',grass:'#6BBF4E',
+  notes:['神經：阿茲海默症　循環：高血壓、中風、心臟病　呼吸：肺炎、哮喘','骨骼：骨質疏鬆、髖骨骨折　肌肉：肌少症　消化：大腸癌','內分泌：I 型／II 型糖尿病　生殖：前列腺癌']},
+ {name:'秋',topic:'保護身體系統',sky:'#F6D9A8',grass:'#C9A24D',
+  notes:['保護因素：恆常運動、低糖、低脂、低鹽、高纖維飲食。','避免行為風險因素：不吸煙、不酗酒、不吸毒。','骨骼 → 鈣和維生素 D　肌肉 → 蛋白質　消化 → 膳食纖維　內分泌 → 低糖飲食']},
+ {name:'冬',topic:'糖尿病',sky:'#DDE7F0',grass:'#EEF3F7',
+  notes:['I 型：與遺傳、自身免疫系統異常有關，與肥胖無關。','II 型：與不良飲食習慣、肥胖、缺乏運動有關。','病徵：口渴、尿量增多、體重減輕、疲倦、傷口經久不癒。併發症：中風、腎衰竭、視網膜病變。']}
+];
+const Q=[[
+ ['在短時間內吃掉大量食物，失去自制力，事後感到內疚。這是甚麼？',['暴食症','厭食症','肌少症','糖尿病'],'失去自制力 + 大量進食 + 內疚 → 暴食症。','留意「失去自制力」和「內疚」。'],
+ ['厭食症患者的 BMI 一般低於多少？',['17.5','18.5','23','25'],'厭食症的 BMI 界定為低於 17.5。','比「過輕」的 18.5 再低一點。'],
+ ['不顧一切追求纖瘦的身形，最終導致營養不良。這是甚麼？',['厭食症','暴食症','高血壓','前列腺癌'],'過度關注體重、追求纖瘦 → 厭食症。','「厭」食：不想吃。'],
+ ['以下哪一項是飲食失調的「社會」原因？',['社會認為瘦就是美麗、成功','發育期間荷爾蒙分泌失調','缺乏自信心','家庭過分保護'],'「瘦＝美麗、成功」是社會壓力。','社會原因來自大眾的看法。'],
+ ['發育期間荷爾蒙分泌過多或過少，屬哪一類原因？',['生理','心理','社交','家庭'],'荷爾蒙是身體的變化，屬生理原因。','荷爾蒙在身體裏面。'],
+ ['完美主義、缺乏自信心，屬哪一類原因？',['心理','生理','社會','家庭'],'自信心和性格屬心理原因。','和想法、性格有關。'],
+ ['阿怡考試壓力大時，半小時內吃光一整個蛋糕，吃完很內疚。她可能出現：',['暴食症','厭食症','肌少症','哮喘'],'短時間大量進食 + 內疚 → 暴食症。','找關鍵字「半小時內」「內疚」。'],
+ ['阿晴為了比賽顯得纖瘦，每天只吃一個蘋果，BMI 跌至 16。她可能出現：',['厭食症','暴食症','大腸癌','高血壓'],'追求纖瘦、BMI 低於 17.5 → 厭食症。','16 比 17.5 高還是低？'],
+ ['題目要求「引用相關資料」，應該怎樣答？',['把個案中的句子抄出來','用自己的話總結','只寫病名','畫一個圖'],'引用＝把個案的原句抄出來，作為證據。','「引用」就是直接用原文。'],
+ ['孩子遇到不如意事時，用控制體重或大吃一餐來減壓。這與甚麼原因有關？',['家庭對孩子呵護備至','社會認為瘦就是美','荷爾蒙分泌','爭取朋輩認同'],'家庭過分保護，孩子缺乏處理挫折的方法。','和「家庭」有關。']
+],[
+ ['阿茲海默症主要影響哪一個身體系統？',['神經系統','循環系統','肌肉系統','生殖系統'],'阿茲海默症影響腦部，屬神經系統。','和記憶、腦部有關。'],
+ ['高血壓、中風、心臟病屬哪一個系統的疾病？',['循環系統','呼吸系統','消化系統','骨骼系統'],'心臟和血管屬循環系統。','心臟像泵。'],
+ ['肺炎、哮喘屬哪一個系統的疾病？',['呼吸系統','神經系統','內分泌系統','肌肉系統'],'肺部屬呼吸系統。','和肺有關。'],
+ ['骨質疏鬆症、髖骨骨折屬哪一個系統？',['骨骼系統','肌肉系統','循環系統','消化系統'],'骨質和骨折屬骨骼系統。','名字已有提示。'],
+ ['肌少症（肌肉流失加快）屬哪一個系統？',['肌肉系統','骨骼系統','神經系統','生殖系統'],'肌肉流失屬肌肉系統。','「肌」少症。'],
+ ['大腸癌屬哪一個系統的疾病？',['消化及排泄系統','呼吸系統','循環系統','內分泌系統'],'大腸屬消化及排泄系統。','食物會經過大腸。'],
+ ['糖尿病屬哪一個系統的疾病？',['內分泌系統','消化系統','循環系統','肌肉系統'],'胰臟分泌胰島素，屬內分泌系統。','和激素（胰島素）有關。'],
+ ['前列腺癌屬哪一個系統的疾病？',['生殖系統','消化系統','神經系統','骨骼系統'],'前列腺是男性生殖器官。','和生育有關的器官。'],
+ ['汽車排放的空氣污染物最直接影響哪一個系統？',['呼吸系統','骨骼系統','生殖系統','肌肉系統'],'吸入污染物可引致慢性阻塞性肺病、肺癌（2023 DSE 卷一第 8(a) 題）。','我們用甚麼吸入空氣？'],
+ ['長者容易跌倒骨折，主要是哪兩個系統出問題？',['骨骼和肌肉系統','神經和生殖系統','呼吸和消化系統','循環和內分泌系統'],'骨質疏鬆＋肌肉流失 → 容易跌倒骨折（2024 DSE 卷一第 3 題）。','骨頭脆弱，加上沒有力。']
+],[
+ ['預防骨質疏鬆症，應多攝取：',['鈣和維生素 D','膳食纖維','糖分','鈉'],'鈣和維生素 D 維持骨質密度。','奶類、沙甸魚、曬太陽。'],
+ ['預防肌少症，應攝取足夠的：',['蛋白質','糖分','鹽','脂肪'],'蛋白質幫助修補和維持肌肉。','蛋、魚、肉、豆腐。'],
+ ['預防大腸癌，飲食上應多吃：',['膳食纖維','加工肉製品','油炸食物','汽水'],'膳食纖維幫助腸道健康。','蔬菜、水果、全穀類。'],
+ ['保護循環系統，飲食上應該：',['低脂、低鹽','高鹽、高脂','多喝汽水','多吃快餐'],'低脂低鹽可減低高血壓和心臟病風險。','鹽太多會令血壓上升。'],
+ ['保護內分泌系統、預防糖尿病，應選擇：',['低糖飲食','高糖飲品','多吃甜品','不吃早餐'],'低糖飲食有助控制血糖。','和「糖」有關。'],
+ ['「不吸煙」屬於哪一種保護方法？',['避免行為風險因素','保護因素','遺傳因素','社會因素'],'不吸煙、不酗酒、不吸毒＝避免行為風險因素。','吸煙是一種「風險行為」。'],
+ ['「恆常運動」屬於哪一種保護方法？',['保護因素','行為風險因素','遺傳因素','致病因素'],'恆常運動是保護因素，對多個系統都有好處。','做了會令身體更好。'],
+ ['以下哪一項可同時保護神經、呼吸和循環系統？',['恆常運動','高糖飲食','長時間打機','吸煙'],'恆常運動對多個身體系統都有好處。','動起來！'],
+ ['表格題已知「疾病：大腸癌」，不健康生活方式應填：',['缺乏膳食纖維','缺乏鈣質','高糖飲食','缺乏蛋白質'],'先由疾病推想系統，再找相關的生活方式。','大腸需要甚麼幫助消化？'],
+ ['表格題已知「生活方式：高鈉飲食」，最可能的疾病是：',['高血壓','肌少症','前列腺癌','阿茲海默症'],'鈉（鹽）過多 → 血壓上升。','鈉＝鹽。']
+],[
+ ['哪一型糖尿病與遺傳、自身免疫系統異常有關？',['I 型','II 型','兩型都不是','妊娠型'],'I 型與遺傳和自身免疫異常有關。','與生俱來、和遺傳有關。'],
+ ['哪一型糖尿病與肥胖無關？',['I 型','II 型','兩型都有關','兩型都無關'],'I 型糖尿病與肥胖無關。','和遺傳有關的那一型。'],
+ ['II 型糖尿病與以下哪些因素有關？',['不良飲食、肥胖、缺乏運動','遺傳和免疫異常','吸入污染物','缺乏維生素 A'],'II 型與生活方式有關。','和生活習慣有關。'],
+ ['以下哪一項「不是」糖尿病的病徵？',['體重增加','口渴','尿量增多','傷口經久不癒'],'糖尿病病徵是體重減輕，不是增加。','病徵是「三多一少」。'],
+ ['以下哪一項是糖尿病的併發症？',['視網膜病變','夜盲症','壞血病','哮喘'],'糖尿病可引致視網膜病變，影響視力。','和眼睛有關。'],
+ ['糖尿病可引致哪一個器官衰竭？',['腎臟','肺','胃','皮膚'],'糖尿病的併發症包括腎衰竭。','負責排出尿素的器官。'],
+ ['糖尿病患者的傷口有甚麼特點？',['經久不癒，容易感染','特別快癒合','不會流血','不會痛'],'血糖高令傷口經久不癒及出現感染。','和「慢」有關。'],
+ ['陳伯患 II 型糖尿病，最適合他的生活建議是：',['低糖飲食和恆常運動','多喝汽水','多吃甜品補充能量','整天坐着休息'],'低糖飲食和運動有助控制血糖。','少糖、多動。'],
+ ['糖尿病的病徵包括：',['口渴、尿量增多','流鼻水、咳嗽','牙齦出血','O 型腿'],'口渴和尿量增多是常見病徵。','「三多」：喝多、尿多……'],
+ ['中風是糖尿病的併發症嗎？',['是','不是','只在 I 型出現','只在兒童出現'],'糖尿病的併發症包括中風、腎衰竭、視網膜病變。','記「腦、腎、眼」。']
+]];
+const CROPS={tomato:{name:'番茄',value:20,c:'#E4572E'},corn:{name:'粟米',value:25,c:'#F2C230'},broc:{name:'西蘭花',value:30,c:'#3E8E41'}};
+const S={season:0,day:1,energy:5,coins:0,egg:0,milk:0,harvest:0,plots:Array(6).fill(null),pool:[],wrong:[],answered:0,correct:0};
+const $=id=>document.getElementById(id);
+const veil=$('veil'),card=$('card');
+
+function cropSVG(t,st){
+  const c=CROPS[t].c;let g='<path d="M10 92 Q50 80 90 92 L90 100 L10 100Z" fill="#6E4A2A"/>';
+  if(st>=1) g+='<path d="M50 90 V'+(90-st*14)+'" stroke="#3E8E41" stroke-width="5" stroke-linecap="round"/>';
+  if(st>=1) g+='<ellipse cx="40" cy="'+(84-st*6)+'" rx="10" ry="5" fill="#5DBB63" transform="rotate(-25 40 '+(84-st*6)+')"/><ellipse cx="60" cy="'+(80-st*6)+'" rx="10" ry="5" fill="#5DBB63" transform="rotate(25 60 '+(80-st*6)+')"/>';
+  if(st>=3){
+    if(t==='tomato') g+='<circle cx="38" cy="40" r="11" fill="'+c+'"/><circle cx="62" cy="34" r="12" fill="'+c+'"/><circle cx="50" cy="54" r="9" fill="'+c+'"/>';
+    if(t==='corn') g+='<ellipse cx="50" cy="36" rx="11" ry="22" fill="'+c+'"/><path d="M38 50 Q30 30 40 18 M62 50 Q70 30 60 18" stroke="#5DBB63" stroke-width="5" fill="none"/>';
+    if(t==='broc') g+='<circle cx="38" cy="38" r="13" fill="'+c+'"/><circle cx="62" cy="38" r="13" fill="'+c+'"/><circle cx="50" cy="26" r="14" fill="#4CAF50"/>';
+  }
+  if(st===4) g+='<path d="M80 12 l3 7 l7 1 l-5 5 l1 7 l-6 -4 l-6 4 l1 -7 l-5 -5 l7 -1z" fill="#FFD54A" stroke="#B8860B" stroke-width="1"/>';
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">'+g+'</svg>';
+}
+function skyArt(){
+  const s=S.season;let g='';
+  if(s===0) for(let i=0;i<14;i++) g+='<ellipse cx="'+(40+i*70)+'" cy="'+(20+(i*37)%80)+'" rx="6" ry="4" fill="#F7B7C9"/>';
+  if(s===1) g+='<circle cx="900" cy="45" r="30" fill="#FFD54A"/>';
+  if(s===2) for(let i=0;i<12;i++) g+='<path d="M'+(50+i*80)+' '+(20+(i*29)%70)+' q8 -10 16 0 q-8 10 -16 0z" fill="'+(i%2?'#E07B39':'#C0392B')+'"/>';
+  if(s===3) for(let i=0;i<30;i++) g+='<circle cx="'+(20+i*33)+'" cy="'+(10+(i*47)%100)+'" r="3" fill="#FFFFFF"/>';
+  g+='<g fill="#FFFFFF" opacity=".9"><ellipse cx="160" cy="60" rx="50" ry="16"/><ellipse cx="190" cy="50" rx="30" ry="14"/><ellipse cx="620" cy="40" rx="44" ry="13"/></g>';
+  g+='<path d="M0 120 Q250 70 500 110 T1000 100 V120Z" fill="rgba(0,0,0,.08)"/>';
+  $('skyArt').innerHTML=g;
+}
+function render(){
+  const se=SEASONS[S.season];
+  document.documentElement.style.setProperty('--sky',se.sky);document.documentElement.style.setProperty('--grass',se.grass);
+  $('seasonPill').textContent=se.name+' · '+se.topic;$('dayPill').textContent='第 '+S.day+' / 2 天';
+  $('energyPill').textContent='體力 '+'●'.repeat(S.energy)+'○'.repeat(5-S.energy);
+  $('coinPill').textContent='金幣 '+S.coins;$('goodsPill').textContent='雞蛋 '+S.egg+' · 牛奶 '+S.milk+' · 收成 '+S.harvest;
+  $('plots').innerHTML=S.plots.map((p,i)=>{
+    if(!p) return '<button class="plot" data-i="'+i+'" aria-label="空田，按一下播種"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M10 92 Q50 80 90 92 L90 100 L10 100Z" fill="#6E4A2A"/><path d="M50 60 v20 M40 70 h20" stroke="#FFF3E0" stroke-width="4" stroke-linecap="round" opacity=".7"/></svg><span class="lab">播種</span></button>';
+    const lab=p.st===4?'可以收成！':CROPS[p.t].name+' '+p.st+'/4';
+    return '<button class="plot'+(p.st===4?' ripe':'')+'" data-i="'+i+'" aria-label="'+CROPS[p.t].name+' '+lab+'">'+cropSVG(p.t,p.st)+'<span class="lab">'+lab+'</span></button>';
+  }).join('');
+  skyArt();
+}
+function show(html){card.innerHTML=html;veil.classList.add('on');const f=card.querySelector('button');if(f)f.focus();}
+function hide(){veil.classList.remove('on');}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function nextQ(){if(!S.pool.length)S.pool=shuffle(Q[S.season].map((_,i)=>i));return Q[S.season][S.pool.pop()];}
+
+function ask(onRight,label){
+  if(S.energy<=0){tired();return;}
+  const [q,opts,exp,hint]=nextQ();const ans=opts[0];const order=shuffle(opts.slice());let usedHint=false;
+  show('<h2 id="cardTitle">'+label+'</h2><div class="q">'+q+'</div><div class="opts">'+order.map((o,i)=>'<button class="opt" data-o="'+i+'">'+o+'</button>').join('')+'</div><div class="row"><button class="btn alt" id="hintBtn">看提示（金幣減半）</button></div><div id="fbBox"></div>');
+  $('hintBtn').onclick=()=>{usedHint=true;$('hintBtn').outerHTML='<div class="hint">提示：'+hint+'</div>';};
+  card.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+    const hb=$('hintBtn');if(hb)hb.remove();
+    card.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(x.textContent===ans)x.classList.add('right');});
+    S.energy--;S.answered++;
+    const ok=b.textContent===ans;
+    if(ok){S.correct++;const gain=onRight(usedHint);$('fbBox').innerHTML='<div class="fb good"><b>答對了！</b>'+gain+'<br>'+exp+'</div>';}
+    else{b.classList.add('wrong');S.wrong.push([q,ans,exp]);$('fbBox').innerHTML='<div class="fb bad"><b>差一點！</b>正確答案是「'+ans+'」。<br>'+exp+'</div>';}
+    $('fbBox').insertAdjacentHTML('beforeend','<div class="row"><button class="btn" id="goOn">繼續耕田</button></div>');
+    $('goOn').onclick=()=>{hide();render();if(S.energy<=0)tired();};$('goOn').focus();
+    render();
+  });
+}
+function tired(){show('<h2 id="cardTitle">太陽下山了</h2><p>今天的體力用完了，回家休息吧！明天農作物會繼續等你淋水。</p><div class="row"><button class="btn" id="sl">休息，進入下一天</button></div>');$('sl').onclick=nextDay;}
+function nextDay(){
+  hide();S.energy=5;
+  if(S.day<2){S.day++;render();return;}
+  if(S.season<3){S.season++;S.day=1;S.pool=[];render();letter();return;}
+  finish();
+}
+function letter(){
+  const se=SEASONS[S.season];
+  show('<h2 id="cardTitle">'+se.name+'天到了：村長的信</h2><p>這一季的題目是「<b>'+se.topic+'</b>」。先讀重點，再去耕田！</p><ul class="notes">'+se.notes.map(n=>'<li>'+n+'</li>').join('')+'</ul><div class="row"><button class="btn" id="startSeason">我記住了，開始耕田</button></div>');
+  $('startSeason').onclick=hide;
+}
+function finish(){
+  const t=S.coins>=300?'健康牧場大師':S.coins>=180?'勤勞小農夫':'新手農夫';
+  const rate=S.answered?Math.round(S.correct/S.answered*100):0;
+  show('<h2 id="cardTitle">一年過去了！你的稱號：'+t+'</h2><p>金幣 <b>'+S.coins+'</b>　答對 <b>'+S.correct+' / '+S.answered+'</b>（'+rate+'%）<br>雞蛋 '+S.egg+'　牛奶 '+S.milk+'　收成 '+S.harvest+'</p>'
+   +(S.wrong.length?'<h3 style="margin:10px 0 4px">錯題本：再讀一次</h3><ul class="notes">'+S.wrong.map(w=>'<li>'+w[0]+'<br><b>答案：'+w[1]+'</b>　'+w[2]+'</li>').join('')+'</ul>':'<p>全部答對，太厲害了！</p>')
+   +'<p style="font-size:14px">記得把稱號和金幣寫在工作紙第 3 頁。</p><div class="row"><button class="btn" id="again">再玩一年</button></div>');
+  $('again').onclick=()=>{Object.assign(S,{season:0,day:1,energy:5,coins:0,egg:0,milk:0,harvest:0,plots:Array(6).fill(null),pool:[],wrong:[],answered:0,correct:0});hide();render();letter();};
+}
+$('plots').addEventListener('click',e=>{
+  const b=e.target.closest('.plot');if(!b)return;const i=+b.dataset.i;const p=S.plots[i];
+  if(!p){
+    show('<h2 id="cardTitle">揀種子</h2><p>播種不用體力。之後每次淋水都要答一題。</p><div class="seeds">'+Object.entries(CROPS).map(([k,c])=>'<button class="opt" data-k="'+k+'">'+cropSVG(k,4)+c.name+'<br><small>收成 '+c.value+' 金幣</small></button>').join('')+'</div><div class="row"><button class="btn alt" id="cancel">取消</button></div>');
+    card.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>{S.plots[i]={t:x.dataset.k,st:1};hide();render();});
+    $('cancel').onclick=hide;return;
+  }
+  if(p.st===4){const v=CROPS[p.t].value;S.coins+=v;S.harvest++;S.plots[i]=null;$('tipLine').textContent='收成了 '+CROPS[p.t].name+'！+'+v+' 金幣。';render();return;}
+  ask(h=>{p.st++;const g=h?3:5;S.coins+=g;return ' '+CROPS[p.t].name+' 長高了！+'+g+' 金幣';},'淋水：答對農作物就會長大');
+});
+$('hen').onclick=()=>ask(h=>{S.egg++;const g=h?5:10;S.coins+=g;return ' 小雞生了一隻雞蛋！+'+g+' 金幣';},'餵小雞：答對就有雞蛋');
+$('cow').onclick=()=>ask(h=>{S.milk++;const g=h?5:10;S.coins+=g;return ' 乳牛擠出一瓶牛奶！+'+g+' 金幣';},'餵乳牛：答對就有牛奶');
+$('sleep').onclick=nextDay;
+render();
+show('<h2 id="cardTitle">歡迎來到健康小牧場！</h2><p>你繼承了一個小牧場。一年有春、夏、秋、冬四季，每季兩天，每天有 5 點體力。</p><ul class="notes"><li>點空田播種（不用體力）。</li><li>點已播種的田淋水、點小雞或乳牛餵飼，都要先答一題（用 1 點體力）。</li><li>答對：農作物長大、動物生產，賺金幣；答錯會看到解釋，記入錯題本。</li><li>農作物長到 4/4 時，點一下收成，賺更多金幣！</li></ul><div class="row"><button class="btn" id="begin">開始耕田</button></div>');
+$('begin').onclick=()=>{hide();letter();};
+}
+</script>
+</body>
+</html>
